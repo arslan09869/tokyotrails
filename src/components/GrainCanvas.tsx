@@ -3,9 +3,8 @@ import { useEffect, useRef, useCallback } from 'react';
 function colorGrain(
   imageData: ImageData,
   width: number,
-  _height: number,
   intensity: number
-): ImageData {
+): void {
   const data = imageData.data;
   for (let i = 0; i < data.length; i += 4) {
     const pixelIndex = i / 4;
@@ -18,7 +17,6 @@ function colorGrain(
     data[i + 2] = value * intensity * 0.8;
     data[i + 3] = 255;
   }
-  return imageData;
 }
 
 export default function GrainCanvas() {
@@ -26,16 +24,27 @@ export default function GrainCanvas() {
   const heroRef = useRef<HTMLDivElement | null>(null);
   const animRef = useRef<number>(0);
   const isVisibleRef = useRef(true);
+  const imageDataRef = useRef<ImageData | null>(null);
+  const currentSizeRef = useRef<{ width: number; height: number } | null>(null);
 
   const resizeCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     const hero = heroRef.current;
     if (!canvas || !hero) return;
 
-    const w = hero.clientWidth;
-    const h = hero.clientHeight;
-    canvas.width = w;
-    canvas.height = h;
+    const resolution = 0.5;
+    const width = Math.max(1, Math.round(hero.clientWidth * resolution));
+    const height = Math.max(1, Math.round(hero.clientHeight * resolution));
+
+    if (
+      currentSizeRef.current?.width !== width ||
+      currentSizeRef.current?.height !== height
+    ) {
+      canvas.width = width;
+      canvas.height = height;
+      imageDataRef.current = canvas.getContext('2d')?.createImageData(width, height) ?? null;
+      currentSizeRef.current = { width, height };
+    }
   }, []);
 
   useEffect(() => {
@@ -67,18 +76,14 @@ export default function GrainCanvas() {
         return;
       }
 
-      const w = canvas!.width;
-      const h = canvas!.height;
-
-      if (w === 0 || h === 0) {
+      const imageData = imageDataRef.current;
+      if (!imageData) {
         animRef.current = requestAnimationFrame(renderFrame);
         return;
       }
 
-      const imageData = ctx!.createImageData(w, h);
-      colorGrain(imageData, w, h, intensity);
-      ctx!.putImageData(imageData, 0, 0);
-
+      colorGrain(imageData, imageData.width, intensity);
+      ctx?.putImageData(imageData, 0, 0);
       animRef.current = requestAnimationFrame(renderFrame);
     }
 
